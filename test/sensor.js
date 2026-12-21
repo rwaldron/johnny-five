@@ -1295,7 +1295,7 @@ exports["Sensor - Analog"] = {
     const callback = this.analogRead.args[0][1];
     const spy = this.sandbox.spy();
 
-    test.expect(2);
+    test.expect(6);
 
     this.sensor.disable();
 
@@ -1313,6 +1313,38 @@ exports["Sensor - Analog"] = {
     this.clock.tick(25);
 
     test.equal(spy.callCount, 2);
+    for (let cycle = 0; cycle < 2; cycle++) {
+      this.sensor.disable();
+      callback(cycle);
+      this.clock.tick(25);
+      test.equal(spy.callCount, 2 + 2 * cycle);
+
+      this.sensor.enable();
+      callback(cycle);
+      this.clock.tick(25);
+      test.equal(spy.callCount, 4 + 2 * cycle);
+    }
+    test.done();
+  },
+
+  enableDoesNotRestartInterval(test) {
+    const callback = this.analogRead.args[0][1];
+    const spy = this.sandbox.spy();
+
+    test.expect(3);
+    this.sensor.freq = 100;
+    this.sensor.disable();
+    this.sensor.enable();
+    test.equal(this.sensor.freq, 100);
+
+    this.sensor.on("data", spy);
+    callback(1023);
+    this.clock.tick(50);
+    this.sensor.enable();
+    this.clock.tick(49);
+    test.equal(spy.callCount, 0);
+    this.clock.tick(1);
+    test.equal(spy.callCount, 1);
     test.done();
   },
 
@@ -1327,7 +1359,7 @@ exports["Sensor - Analog"] = {
     const callback = this.analogRead.args[0][1];
     const spy = this.sandbox.spy();
 
-    test.expect(1);
+    test.expect(2);
 
     this.sensor.on("data", spy);
     this.sensor.on("change", spy);
@@ -1337,6 +1369,11 @@ exports["Sensor - Analog"] = {
     callback(1023);
     this.clock.tick(25);
 
+    test.equal(spy.callCount, 2);
+
+    this.sensor.disable();
+    callback(0);
+    this.clock.tick(25);
     test.equal(spy.callCount, 2);
     test.done();
   }
@@ -1421,6 +1458,32 @@ exports["Sensor - Digital"] = {
 
     test.equal(change.getCall(0).args[0], 1);
     test.equal(change.getCall(1).args[0], 0);
+    test.done();
+  },
+
+  enableDisableCycles(test) {
+    const callback = this.digitalRead.args[0][1];
+    const change = this.sandbox.spy();
+    const data = this.sandbox.spy();
+
+    test.expect(12);
+    this.sensor.on("data", data);
+    this.sensor.on("change", change);
+    this.sensor.disable();
+
+    for (let cycle = 0; cycle < 3; cycle++) {
+      this.sensor.enable();
+      callback(cycle % 2);
+      this.clock.tick(25);
+      test.equal(data.callCount, cycle + 1);
+      test.equal(change.callCount, cycle + 1);
+
+      this.sensor.disable();
+      callback((cycle + 1) % 2);
+      this.clock.tick(25);
+      test.equal(data.callCount, cycle + 1);
+      test.equal(change.callCount, cycle + 1);
+    }
     test.done();
   },
 
@@ -1525,5 +1588,4 @@ exports["Sensor - Digital"] = {
     test.done();
   }
 };
-
 
